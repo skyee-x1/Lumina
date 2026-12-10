@@ -1,0 +1,21 @@
+[package]
+name = "lumina"
+version = "0.1.0"
+edition = "2021"
+description = "Lumina - a sleek, lightweight media player (egui + libmpv)"
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+libmpv2 = "7.0.1"
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+opt-level = 1
