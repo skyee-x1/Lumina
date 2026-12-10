@@ -16,9 +16,17 @@ fn main() -> eframe::Result {
     // Files passed on the command line / "Open with Lumina".
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
 
+    // 64x64 RGBA window icon (taskbar / title bar).
+    let icon = egui::IconData {
+        rgba: include_bytes!("../assets/icon-64.rgba").to_vec(),
+        width: 64,
+        height: 64,
+    };
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Lumina")
+            .with_icon(std::sync::Arc::new(icon))
             .with_inner_size([1100.0, 660.0])
             .with_min_inner_size([640.0, 400.0])
             .with_drag_and_drop(true),

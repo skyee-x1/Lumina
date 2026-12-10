@@ -1,5 +1,7 @@
 # Lumina
 
+<img src="assets/icon.png" width="96" align="right" alt="Lumina logo">
+
 A sleek, lightweight desktop media player for Windows, written in Rust.
 **egui/eframe** draws the interface, **libmpv** decodes and renders the video
 (hardware decoding via `hwdec=auto-safe`, i.e. D3D11 on Windows).
@@ -29,6 +31,9 @@ src/
     controls.rs    bottom control bar (seek, transport, volume, speed, ...)
     playlist_ui.rs sliding playlist drawer
     stage.rs       welcome screen, audio artwork page, drop overlay, toast
+assets/            app icon (png / ico / raw rgba)
+build.rs           embeds the icon in lumina.exe (Windows)
+installer/         Inno Setup script (Lumina-Setup.exe)
 .github/workflows/build-windows.yml
 ```
 

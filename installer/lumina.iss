@@ -16,6 +16,7 @@ AppPublisher=Lumina
 DefaultDirName={autopf}\Lumina
 DefaultGroupName=Lumina
 UninstallDisplayIcon={app}\lumina.exe
+SetupIconFile=..\assets\icon.ico
 OutputDir=..\dist
 OutputBaseFilename=Lumina-Setup
 Compression=lzma2/ultra64
