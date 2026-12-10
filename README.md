@@ -82,8 +82,8 @@ src/
 
 1. Push this repository to GitHub (branch `main`).
 2. Open the **Actions** tab, then the **Build Windows** workflow (you can also start it with **Run workflow**).
-3. Open the finished run and scroll to **Artifacts**, then download **Lumina-windows-x64**.
-4. Unzip and run `lumina.exe` (keep `libmpv-2.dll` beside it).
+3. Open the finished run and scroll to **Artifacts**.
+4. Download **Lumina-Setup** (installer, includes libmpv) and run `Lumina-Setup.exe`, or **Lumina-portable** (exe + DLL, no install).
 
 Push a tag such as `v0.1.0` and the zip is also attached to a GitHub Release.
 
