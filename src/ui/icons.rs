@@ -60,10 +60,17 @@ pub fn paint(p: &Painter, icon: Icon, c: Pos2, size: f32, col: Color32) {
 
     match icon {
         Icon::Back5 | Icon::Fwd15 => {}
-        Icon::Play => poly(&[(7.5, 4.5), (19.5, 12.0), (7.5, 19.5)]),
+        Icon::Play => {
+            let v: Vec<Pos2> = rounded_poly(&[(7.0, 4.0), (20.5, 12.0), (7.0, 20.0)], 3.2)
+                .into_iter()
+                .map(|(x, y)| pt(x, y))
+                .collect();
+            p.add(Shape::convex_polygon(v, col, Stroke::NONE));
+        }
         Icon::Pause => {
-            p.rect_filled(r(6.5, 5.0, 10.5, 19.0), 1.6 * s, col);
-            p.rect_filled(r(13.5, 5.0, 17.5, 19.0), 1.6 * s, col);
+            // two fully rounded "pill" bars
+            p.rect_filled(r(6.0, 4.5, 10.8, 19.5), 2.4 * s, col);
+            p.rect_filled(r(13.2, 4.5, 18.0, 19.5), 2.4 * s, col);
         }
         Icon::Stop => {
             p.rect_filled(r(6.0, 6.0, 18.0, 18.0), 2.6 * s, col);
@@ -161,4 +168,32 @@ fn skip_icon(p: &Painter, c: Pos2, size: f32, col: Color32, mirror: bool, label:
         eframe::egui::FontId::proportional(if label.len() > 1 { 8.2 * s } else { 9.6 * s }),
         col,
     );
+}
+
+/// Round the corners of a convex polygon (quadratic curves through each corner).
+fn rounded_poly(pts: &[(f32, f32)], radius: f32) -> Vec<(f32, f32)> {
+    let n = pts.len();
+    let mut out = Vec::new();
+    for k in 0..n {
+        let (px, py) = pts[(k + n - 1) % n];
+        let (vx, vy) = pts[k];
+        let (nx, ny) = pts[(k + 1) % n];
+        let norm = |dx: f32, dy: f32| {
+            let l = (dx * dx + dy * dy).sqrt().max(1e-4);
+            (dx / l, dy / l, l)
+        };
+        let (d1x, d1y, l1) = norm(px - vx, py - vy);
+        let (d2x, d2y, l2) = norm(nx - vx, ny - vy);
+        let t = radius.min(l1 * 0.5).min(l2 * 0.5);
+        let a = (vx + d1x * t, vy + d1y * t);
+        let b = (vx + d2x * t, vy + d2y * t);
+        for step in 0..=8 {
+            let u = step as f32 / 8.0;
+            let w = (1.0 - u) * (1.0 - u);
+            let m = 2.0 * u * (1.0 - u);
+            let z = u * u;
+            out.push((w * a.0 + m * vx + z * b.0, w * a.1 + m * vy + z * b.1));
+        }
+    }
+    out
 }

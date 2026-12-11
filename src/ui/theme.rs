@@ -5,6 +5,9 @@ use eframe::egui::{
 
 pub const BG: [f32; 4] = [0.043, 0.047, 0.063, 1.0];
 pub const ACCENT: Color32 = Color32::from_rgb(150, 126, 255);
+pub const CRIMSON: Color32 = Color32::from_rgb(220, 20, 60);
+pub const CRIMSON_LIGHT: Color32 = Color32::from_rgb(255, 64, 98);
+pub const CRIMSON_DARK: Color32 = Color32::from_rgb(168, 10, 46);
 pub const ACCENT2: Color32 = Color32::from_rgb(236, 100, 214);
 pub const TEXT: Color32 = Color32::from_rgb(236, 238, 245);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(150, 156, 175);

@@ -34,8 +34,10 @@ fn primary_button(ui: &mut Ui, icon: Icon, tip: &str) -> egui::Response {
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         let r = 23.0 * (0.94 + 0.06 * hover) * if down { 0.95 } else { 1.0 };
-        p.circle_filled(rect.center() + vec2(0.0, 2.0), r + 1.0, Color32::from_black_alpha(60));
-        theme::gradient_disc(p, rect.center(), r, ACCENT.lerp_to_gamma(Color32::WHITE, hover * 0.25), ACCENT2.lerp_to_gamma(Color32::WHITE, hover * 0.25));
+        // soft crimson glow + gradient crimson disc
+        p.circle_filled(rect.center(), r + 5.0 + 2.0 * hover, theme::CRIMSON.gamma_multiply(0.16 + 0.10 * hover));
+        p.circle_filled(rect.center() + vec2(0.0, 2.0), r + 1.0, Color32::from_black_alpha(70));
+        theme::gradient_disc(p, rect.center(), r, theme::CRIMSON_LIGHT.lerp_to_gamma(Color32::WHITE, hover * 0.2), theme::CRIMSON_DARK);
         // optical centering for the play triangle
         let off = if icon == Icon::Play { vec2(1.5, 0.0) } else { vec2(0.0, 0.0) };
         icons::paint(p, icon, rect.center() + off, 22.0, Color32::WHITE);
