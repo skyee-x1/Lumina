@@ -1,7 +1,7 @@
 //! VLC-inspired bottom control bar, restyled as a floating glass pill.
 
 use super::icons::{self, Icon};
-use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
+use super::theme::{self, ACCENT, ACCENT2, TEXT, TEXT_DIM};
 use super::widgets::{icon_button, pill_button, track_slider};
 use super::Action;
 use crate::player::PlayerState;
@@ -17,8 +17,8 @@ pub struct ControlsCtx<'a> {
     pub state: &'a PlayerState,
     pub fullscreen: bool,
     pub playlist_open: bool,
-    pub has_prev: bool,
-    pub has_next: bool,
+    /// playlist has more than one entry -> show prev/next buttons
+    pub show_list_nav: bool,
 }
 
 pub struct ControlsMem {
@@ -35,10 +35,10 @@ fn primary_button(ui: &mut Ui, icon: Icon, tip: &str) -> egui::Response {
         let p = ui.painter();
         let r = 23.0 * (0.94 + 0.06 * hover) * if down { 0.95 } else { 1.0 };
         p.circle_filled(rect.center() + vec2(0.0, 2.0), r + 1.0, Color32::from_black_alpha(60));
-        p.circle_filled(rect.center(), r, Color32::from_rgb(245, 246, 252).lerp_to_gamma(Color32::WHITE, hover));
+        theme::gradient_disc(p, rect.center(), r, ACCENT.lerp_to_gamma(Color32::WHITE, hover * 0.25), ACCENT2.lerp_to_gamma(Color32::WHITE, hover * 0.25));
         // optical centering for the play triangle
         let off = if icon == Icon::Play { vec2(1.5, 0.0) } else { vec2(0.0, 0.0) };
-        icons::paint(p, icon, rect.center() + off, 22.0, Color32::from_rgb(18, 19, 26));
+        icons::paint(p, icon, rect.center() + off, 22.0, Color32::WHITE);
     }
     resp.on_hover_text(tip).on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -61,7 +61,7 @@ pub fn show(
         return;
     }
     let screen = ctx.content_rect();
-    let width = (screen.width() - 32.0).min(980.0);
+    let width = (screen.width() - 32.0).min(820.0);
     let st = cc.state;
 
     // Legibility scrim behind the bar.
@@ -102,7 +102,7 @@ fn seek_row(ui: &mut Ui, st: &PlayerState, mem: &mut ControlsMem, actions: &mut 
         let mono = |t: String| RichText::new(t).monospace().size(12.5).color(TEXT_DIM);
         ui.add_sized([50.0, 22.0], egui::Label::new(mono(fmt_time(cur))));
         let w = (ui.available_width() - 58.0).max(40.0);
-        let out = track_slider(ui, w, frac, ACCENT);
+        let out = track_slider(ui, w, frac, ACCENT, ACCENT2);
         ui.add_sized([50.0, 22.0], egui::Label::new(mono(fmt_time(dur))));
 
         if dur > 0.0 {
@@ -145,17 +145,27 @@ fn buttons_row(ui: &mut Ui, ctx: &egui::Context, cc: &ControlsCtx, mem: &mut Con
     let mut pill_resp = None;
     ui.horizontal(|ui| {
         // ---- left: transport ----
-        if icon_button(ui, Icon::Prev, 34.0, 18.0, false, "Previous (B)").clicked() && cc.has_prev {
+        if cc.show_list_nav
+            && icon_button(ui, Icon::Prev, 32.0, 17.0, false, "Previous track (B)").clicked()
+        {
             actions.push(Action::Prev);
+        }
+        if icon_button(ui, Icon::Back5, 38.0, 24.0, false, "Back 5 s (Left)").clicked() {
+            actions.push(Action::SeekBy(-5.0));
         }
         let main = if st.paused || st.eof { Icon::Play } else { Icon::Pause };
         if primary_button(ui, main, if st.paused { "Play (Space)" } else { "Pause (Space)" }).clicked() {
             actions.push(Action::TogglePause);
         }
-        if icon_button(ui, Icon::Next, 34.0, 18.0, false, "Next (N)").clicked() && cc.has_next {
+        if icon_button(ui, Icon::Fwd15, 38.0, 24.0, false, "Forward 15 s (Right)").clicked() {
+            actions.push(Action::SeekBy(15.0));
+        }
+        if cc.show_list_nav
+            && icon_button(ui, Icon::Next, 32.0, 17.0, false, "Next track (N)").clicked()
+        {
             actions.push(Action::Next);
         }
-        if icon_button(ui, Icon::Stop, 34.0, 18.0, false, "Stop").clicked() {
+        if icon_button(ui, Icon::Stop, 32.0, 17.0, false, "Stop").clicked() {
             actions.push(Action::Stop);
         }
 
@@ -176,7 +186,7 @@ fn buttons_row(ui: &mut Ui, ctx: &egui::Context, cc: &ControlsCtx, mem: &mut Con
             // volume slider (0..130 %, 100 % marked by colour change)
             let v = st.volume;
             let col = if v > 100.0 { Color32::from_rgb(255, 176, 96) } else { ACCENT };
-            let out = track_slider(ui, 96.0, (if st.muted { 0.0 } else { v } / 130.0) as f32, col);
+            let out = track_slider(ui, 96.0, (if st.muted { 0.0 } else { v } / 130.0) as f32, col, col);
             if let Some(f) = out.value {
                 actions.push(Action::SetVolume((f as f64 * 130.0).round()));
             }

@@ -27,6 +27,8 @@ pub struct App {
     picker: Option<Receiver<Vec<PathBuf>>>,
     was_eof: bool,
     window_title: String,
+    last_poll: Instant,
+    logo: egui::TextureHandle,
 }
 
 impl App {
@@ -36,6 +38,11 @@ impl App {
             .clone()
             .ok_or("OpenGL context is not available")?;
         let player = Player::new(loader, cc.egui_ctx.clone())?;
+        let logo = cc.egui_ctx.load_texture(
+            "logo",
+            egui::ColorImage::from_rgba_unmultiplied([256, 256], include_bytes!("../assets/icon-256.rgba")),
+            egui::TextureOptions::LINEAR,
+        );
         let mut app = Self {
             ctx: cc.egui_ctx.clone(),
             player,
@@ -48,6 +55,8 @@ impl App {
             picker: None,
             was_eof: false,
             window_title: String::new(),
+            last_poll: Instant::now() - Duration::from_secs(1),
+            logo,
         };
         if !initial.is_empty() {
             app.open_paths(initial, false);
@@ -146,6 +155,11 @@ impl App {
                 self.player.set_speed(s);
                 self.say(format!("Speed {s}×"));
             }
+            Action::SeekBy(d) => {
+                let t = (st.pos + d).clamp(0.0, st.duration.max(0.0));
+                self.player.seek_abs(t, true);
+                self.say(format!("{}{}s", if d > 0.0 { "+" } else { "-" }, d.abs() as i32));
+            }
             Action::SeekFast(t) => self.player.seek_abs(t, false),
             Action::SeekExact(t) => self.player.seek_abs(t, true),
             Action::PlayIndex(i) => self.play_index(i),
@@ -163,12 +177,13 @@ impl App {
             if i.consume_key(Modifiers::NONE, Key::Space) {
                 acts.push(Action::TogglePause);
             }
-            for (mods, secs) in [(Modifiers::COMMAND, 60.0), (Modifiers::SHIFT, 30.0), (Modifiers::NONE, 5.0)] {
+            // Left = -5 s, Right = +15 s (Shift: 30 s, Ctrl: 60 s, both directions)
+            for (mods, back, fwd) in [(Modifiers::COMMAND, 60.0, 60.0), (Modifiers::SHIFT, 30.0, 30.0), (Modifiers::NONE, 5.0, 15.0)] {
                 if i.consume_key(mods, Key::ArrowRight) {
-                    acts.push(Action::SeekExact((st.pos + secs).min(st.duration.max(0.0))));
+                    acts.push(Action::SeekBy(fwd));
                 }
                 if i.consume_key(mods, Key::ArrowLeft) {
-                    acts.push(Action::SeekExact((st.pos - secs).max(0.0)));
+                    acts.push(Action::SeekBy(-back));
                 }
             }
             if i.consume_key(Modifiers::NONE, Key::ArrowUp) {
@@ -216,7 +231,11 @@ fn step_speed(cur: f64, dir: i32) -> f64 {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.player.poll();
+        // Reading ~10 mpv properties per frame is wasteful at 60 fps: poll at ~8 Hz.
+        if self.last_poll.elapsed() >= Duration::from_millis(120) {
+            self.player.poll();
+            self.last_poll = Instant::now();
+        }
 
         // Files dropped on the window (Shift = append to playlist).
         let (dropped, shift) = ctx.input(|i| {
@@ -310,7 +329,7 @@ impl eframe::App for App {
         egui::CentralPanel::default().frame(Frame::NONE).show_inside(ui, |ui| {
             let rect = ui.max_rect();
             if !st.loaded {
-                if stage::welcome(ui, rect) {
+                if stage::welcome(ui, rect, &self.logo) {
                     actions.push(Action::OpenFiles);
                 }
             } else {
@@ -336,8 +355,7 @@ impl eframe::App for App {
                 state: &st,
                 fullscreen: self.is_fullscreen(),
                 playlist_open: self.show_playlist,
-                has_prev: self.playlist.prev_index().is_some() || st.pos > 3.0,
-                has_next: self.playlist.next_index().is_some(),
+                show_list_nav: self.playlist.items.len() > 1,
             },
             &mut self.mem,
             opacity * st.loaded as u8 as f32,
@@ -349,7 +367,7 @@ impl eframe::App for App {
             } else {
                 st.title.clone()
             };
-            stage::top_title(&ctx, &t, opacity);
+            stage::top_title(&ctx, &t, &st.hwdec, opacity);
         }
         let t = ctx.animate_bool_with_time(Id::new("playlist_open"), self.show_playlist, 0.22);
         self.playlist_rect = playlist_ui::show(&ctx, &self.playlist, t, &mut actions);
@@ -368,6 +386,10 @@ impl eframe::App for App {
             }
         }
 
+        if !actions.is_empty() {
+            self.last_poll = Instant::now() - Duration::from_secs(1); // refresh state next frame
+            ctx.request_repaint();
+        }
         for a in actions {
             self.apply(a);
         }

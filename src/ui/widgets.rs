@@ -50,7 +50,7 @@ pub struct SliderOut {
 }
 
 /// Custom slider: thin track that grows on hover, knob that fades in.
-pub fn track_slider(ui: &mut Ui, width: f32, value: f32, color: Color32) -> SliderOut {
+pub fn track_slider(ui: &mut Ui, width: f32, value: f32, color: Color32, color2: Color32) -> SliderOut {
     let height = 22.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click_and_drag());
     let active = resp.hovered() || resp.dragged();
@@ -75,8 +75,14 @@ pub fn track_slider(ui: &mut Ui, width: f32, value: f32, color: Color32) -> Slid
         let track = Rect::from_min_max(egui::pos2(x0, cy - thick / 2.0), egui::pos2(x1, cy + thick / 2.0));
         p.rect_filled(track, thick / 2.0, Color32::from_white_alpha(38));
         let fx = x0 + (x1 - x0) * value.clamp(0.0, 1.0);
+        // gradient fill (colour follows the position along the full track) with round caps
         let fill = Rect::from_min_max(track.min, egui::pos2(fx, track.max.y));
-        p.rect_filled(fill, thick / 2.0, color);
+        let end_col = color.lerp_to_gamma(color2, value.clamp(0.0, 1.0));
+        p.circle_filled(egui::pos2(x0, cy), thick / 2.0, color);
+        if fill.width() > 0.5 {
+            super::theme::hgradient(p, fill, color, end_col);
+        }
+        p.circle_filled(egui::pos2(fx, cy), thick / 2.0, end_col);
         if let Some((_, hx)) = hover {
             // faint "ghost" fill up to the hover position
             if hx > fx {

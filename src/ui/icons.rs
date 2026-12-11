@@ -1,6 +1,6 @@
 //! Hand-drawn vector icons (no font / image assets -> crisp at any DPI).
 
-use eframe::egui::{epaint::PathShape, pos2, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
+use eframe::egui::{epaint::PathShape, pos2, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
@@ -19,6 +19,10 @@ pub enum Icon {
     Close,
     Plus,
     Music,
+    /// Skip back 5 s
+    Back5,
+    /// Skip forward 15 s
+    Fwd15,
 }
 
 pub fn paint(p: &Painter, icon: Icon, c: Pos2, size: f32, col: Color32) {
@@ -49,6 +53,13 @@ pub fn paint(p: &Painter, icon: Icon, c: Pos2, size: f32, col: Color32) {
     };
 
     match icon {
+        Icon::Back5 => return skip_icon(p, c, size, col, true, "5"),
+        Icon::Fwd15 => return skip_icon(p, c, size, col, false, "15"),
+        _ => {}
+    }
+
+    match icon {
+        Icon::Back5 | Icon::Fwd15 => {}
         Icon::Play => poly(&[(7.5, 4.5), (19.5, 12.0), (7.5, 19.5)]),
         Icon::Pause => {
             p.rect_filled(r(6.5, 5.0, 10.5, 19.0), 1.6 * s, col);
@@ -114,5 +125,40 @@ pub fn paint(p: &Painter, icon: Icon, c: Pos2, size: f32, col: Color32) {
             line(&[(11.9, 17.5), (11.9, 5.0), (19.0, 8.0)]);
         }
     }
-    let _ = vec2(0.0, 0.0);
+}
+
+/// Circular "replay / forward" arrow with the number of seconds inside.
+fn skip_icon(p: &Painter, c: Pos2, size: f32, col: Color32, mirror: bool, label: &str) {
+    let s = size / 24.0;
+    let mx = |x: f32| if mirror { 24.0 - x } else { x };
+    let pt = |x: f32, y: f32| pos2(c.x + (mx(x) - 12.0) * s, c.y + (y - 12.0) * s);
+    let (cx, cy, r) = (12.0_f32, 13.0_f32, 8.6_f32);
+    // clockwise arc from -55 deg to 235 deg (gap at the top-left, where the arrow head sits)
+    let (a0, a1) = (-55.0_f32.to_radians(), 235.0_f32.to_radians());
+    let pts: Vec<Pos2> = (0..=28)
+        .map(|i| {
+            let a = a0 + (a1 - a0) * i as f32 / 28.0;
+            pt(cx + r * a.cos(), cy + r * a.sin())
+        })
+        .collect();
+    p.add(Shape::Path(PathShape::line(pts, Stroke::new(1.8 * s.max(0.6), col))));
+    // arrow head at the arc end, pointing along the tangent
+    let e = (cx + r * a1.cos(), cy + r * a1.sin());
+    let t = (-a1.sin(), a1.cos());
+    let n = (-t.1, t.0);
+    let tip = (e.0 + t.0 * 4.2, e.1 + t.1 * 4.2);
+    let b1 = (e.0 + n.0 * 3.4, e.1 + n.1 * 3.4);
+    let b2 = (e.0 - n.0 * 3.4, e.1 - n.1 * 3.4);
+    p.add(Shape::convex_polygon(
+        vec![pt(tip.0, tip.1), pt(b1.0, b1.1), pt(b2.0, b2.1)],
+        col,
+        Stroke::NONE,
+    ));
+    p.text(
+        pt(12.0, 13.2),
+        eframe::egui::Align2::CENTER_CENTER,
+        label,
+        eframe::egui::FontId::proportional(if label.len() > 1 { 8.2 * s } else { 9.6 * s }),
+        col,
+    );
 }

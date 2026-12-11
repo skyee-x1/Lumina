@@ -1,7 +1,7 @@
 //! Non-video visuals: welcome screen, audio artwork, drop overlay, toast, title.
 
 use super::icons::{self, Icon};
-use super::theme::{self, ACCENT, TEXT, TEXT_DIM};
+use super::theme::{self, ACCENT, ACCENT2, TEXT, TEXT_DIM};
 use eframe::egui::{
     self, vec2, Align2, Area, Color32, FontId, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Stroke,
 };
@@ -17,31 +17,39 @@ fn backdrop(p: &Painter, rect: Rect) {
 }
 
 /// Returns true when "Open files" was clicked.
-pub fn welcome(ui: &mut egui::Ui, rect: Rect) -> bool {
+pub fn welcome(ui: &mut egui::Ui, rect: Rect, logo: &egui::TextureHandle) -> bool {
     let p = ui.painter_at(rect);
     backdrop(&p, rect);
-    let c = rect.center() - vec2(0.0, 30.0);
-    p.circle_filled(c, 46.0, Color32::from_white_alpha(14));
-    p.circle_stroke(c, 46.0, Stroke::new(1.0, Color32::from_white_alpha(30)));
-    icons::paint(&p, Icon::Play, c + vec2(2.0, 0.0), 40.0, TEXT);
-    p.text(c + vec2(0.0, 84.0), Align2::CENTER_CENTER, "Drop a video or audio file", FontId::proportional(22.0), TEXT);
+    let c = rect.center() - vec2(0.0, 56.0);
+    p.image(
+        logo.id(),
+        Rect::from_center_size(c, vec2(112.0, 112.0)),
+        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        Color32::WHITE,
+    );
+    p.text(c + vec2(0.0, 86.0), Align2::CENTER_CENTER, "Lumina", FontId::proportional(30.0), TEXT);
     p.text(
-        c + vec2(0.0, 112.0),
+        c + vec2(0.0, 118.0),
         Align2::CENTER_CENTER,
-        "MP4 · MKV · AVI · MP3 · WAV · FLAC and more",
-        FontId::proportional(13.5),
+        "Drop a video or audio file anywhere",
+        FontId::proportional(14.5),
         TEXT_DIM,
     );
-    let btn = Rect::from_center_size(c + vec2(0.0, 160.0), vec2(150.0, 40.0));
+    let btn = Rect::from_center_size(c + vec2(0.0, 172.0), vec2(168.0, 42.0));
     let resp = ui.interact(btn, Id::new("welcome_open"), Sense::click());
     let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
-    p.rect_filled(btn, 20.0, ACCENT.lerp_to_gamma(Color32::from_rgb(150, 164, 255), h));
-    p.text(btn.center(), Align2::CENTER_CENTER, "Open files", FontId::proportional(14.5), Color32::from_rgb(14, 15, 22));
+    let lift = if resp.is_pointer_button_down_on() { 0.0 } else { -h };
+    let b = btn.translate(vec2(0.0, lift));
+    p.rect_filled(b.translate(vec2(0.0, 3.0)), 21.0, Color32::from_black_alpha(70));
+    theme::hgradient(&p, b.shrink2(vec2(21.0, 0.0)), ACCENT, ACCENT2);
+    p.circle_filled(b.left_center() + vec2(21.0, 0.0), 21.0, ACCENT);
+    p.circle_filled(b.right_center() - vec2(21.0, 0.0), 21.0, ACCENT2);
+    p.text(b.center(), Align2::CENTER_CENTER, "Open files", FontId::proportional(15.0), Color32::WHITE);
     p.text(
-        c + vec2(0.0, 206.0),
+        c + vec2(0.0, 226.0),
         Align2::CENTER_CENTER,
-        "Space play · ←/→ seek · ↑/↓ volume · F fullscreen · M mute · P playlist",
-        FontId::proportional(12.0),
+        "MP4 · MKV · AVI · MP3 · WAV · FLAC",
+        FontId::proportional(12.5),
         TEXT_DIM.gamma_multiply(0.8),
     );
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
@@ -97,8 +105,8 @@ pub fn toast(ctx: &egui::Context, text: &str, alpha: f32) {
         });
 }
 
-/// Title shown top-left together with the controls.
-pub fn top_title(ctx: &egui::Context, title: &str, opacity: f32) {
+/// Title shown top-left together with the controls (+ small decoder badge).
+pub fn top_title(ctx: &egui::Context, title: &str, hwdec: &str, opacity: f32) {
     if opacity <= 0.01 || title.is_empty() {
         return;
     }
@@ -106,11 +114,16 @@ pub fn top_title(ctx: &egui::Context, title: &str, opacity: f32) {
     let p = ctx.layer_painter(LayerId::new(Order::Middle, Id::new("top_scrim")));
     let band = Rect::from_min_size(rect.min, vec2(rect.width(), 90.0));
     theme::vgradient(&p, band, Color32::from_black_alpha((150.0 * opacity) as u8), Color32::TRANSPARENT);
-    p.text(
-        rect.min + vec2(24.0, 26.0),
-        Align2::LEFT_CENTER,
-        title,
-        FontId::proportional(16.0),
-        TEXT.gamma_multiply(opacity),
-    );
+    let g = p.layout_no_wrap(title.to_string(), FontId::proportional(16.0), TEXT.gamma_multiply(opacity));
+    let w = g.size().x;
+    p.galley(rect.min + vec2(24.0, 26.0 - g.size().y / 2.0), g, TEXT);
+    let (label, col) = if hwdec.is_empty() || hwdec == "no" {
+        ("SW".to_string(), Color32::from_rgb(255, 176, 96))
+    } else {
+        (format!("HW {hwdec}"), ACCENT)
+    };
+    let bg = p.layout_no_wrap(label, FontId::proportional(11.0), col.gamma_multiply(opacity));
+    let r = Rect::from_min_size(rect.min + vec2(24.0 + w + 12.0, 26.0 - 10.0), bg.size() + vec2(12.0, 6.0));
+    p.rect_stroke(r, 9.0, Stroke::new(1.0, col.gamma_multiply(0.7 * opacity)), egui::StrokeKind::Inside);
+    p.galley(r.center() - bg.size() / 2.0, bg, col);
 }

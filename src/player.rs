@@ -56,6 +56,8 @@ pub struct PlayerState {
     pub has_video: bool,
     pub eof: bool,
     pub title: String,
+    /// active hardware decoder (e.g. "d3d11va-copy"), empty / "no" = software
+    pub hwdec: String,
     pub error: Option<String>,
 }
 
@@ -72,6 +74,7 @@ impl Default for PlayerState {
             has_video: false,
             eof: false,
             title: String::new(),
+            hwdec: String::new(),
             error: None,
         }
     }
@@ -89,7 +92,17 @@ impl Player {
     pub fn new(loader: GlLoader, egui_ctx: egui::Context) -> Result<Self, String> {
         let mpv = Mpv::with_initializer(|init| {
             init.set_property("vo", "libmpv")?;
-            init.set_property("hwdec", "auto-safe")?;
+            // Copy-back decoders work with any GL context (zero-copy D3D11 would need ANGLE);
+            // software decoding is the main source of high CPU use, so make sure HW is on.
+            if init.set_property("hwdec", "auto-copy-safe").is_err() {
+                let _ = init.set_property("hwdec", "auto-safe");
+            }
+            // Cheap scalers / no extra post-processing, no log spam, no scripts.
+            let _ = init.set_property("profile", "fast");
+            let _ = init.set_property("msg-level", "all=no");
+            let _ = init.set_property("load-scripts", false);
+            let _ = init.set_property("vd-lavc-fast", true);
+            let _ = init.set_property("cache-pause", false);
             init.set_property("keep-open", "yes")?;
             init.set_property("volume", 80.0f64)?;
             init.set_property("volume-max", 130.0f64)?;
@@ -237,6 +250,10 @@ impl Player {
         s.title = self
             .mpv
             .get_property::<String>("media-title")
+            .unwrap_or_default();
+        s.hwdec = self
+            .mpv
+            .get_property::<String>("hwdec-current")
             .unwrap_or_default();
     }
 }

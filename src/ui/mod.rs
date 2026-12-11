@@ -18,6 +18,7 @@ pub enum Action {
     ToggleMute,
     SetVolume(f64),
     SetSpeed(f64),
+    SeekBy(f64),
     SeekFast(f64),
     SeekExact(f64),
     PlayIndex(usize),

@@ -4,7 +4,8 @@ use eframe::egui::{
 };
 
 pub const BG: [f32; 4] = [0.043, 0.047, 0.063, 1.0];
-pub const ACCENT: Color32 = Color32::from_rgb(124, 140, 255);
+pub const ACCENT: Color32 = Color32::from_rgb(150, 126, 255);
+pub const ACCENT2: Color32 = Color32::from_rgb(236, 100, 214);
 pub const TEXT: Color32 = Color32::from_rgb(236, 238, 245);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(150, 156, 175);
 
@@ -75,5 +76,40 @@ pub fn vgradient(painter: &egui::Painter, rect: egui::Rect, top: Color32, bottom
     m.vertices.push(v(rect.right_bottom(), bottom));
     m.vertices.push(v(rect.left_bottom(), bottom));
     m.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
+    painter.add(egui::Shape::mesh(m));
+}
+
+/// Horizontal gradient quad.
+pub fn hgradient(painter: &egui::Painter, rect: egui::Rect, left: Color32, right: Color32) {
+    use egui::epaint::{Mesh, Vertex, WHITE_UV};
+    let mut m = Mesh::default();
+    let v = |pos, color| Vertex { pos, uv: WHITE_UV, color };
+    m.vertices.push(v(rect.left_top(), left));
+    m.vertices.push(v(rect.right_top(), right));
+    m.vertices.push(v(rect.right_bottom(), right));
+    m.vertices.push(v(rect.left_bottom(), left));
+    m.indices.extend_from_slice(&[0, 1, 2, 0, 2, 3]);
+    painter.add(egui::Shape::mesh(m));
+}
+
+/// Filled disc with a diagonal two-colour gradient (top-left -> bottom-right).
+pub fn gradient_disc(painter: &egui::Painter, center: egui::Pos2, radius: f32, c1: Color32, c2: Color32) {
+    use egui::epaint::{Mesh, Vertex, WHITE_UV};
+    const N: u32 = 48;
+    let mut m = Mesh::default();
+    m.vertices.push(Vertex { pos: center, uv: WHITE_UV, color: c1.lerp_to_gamma(c2, 0.5) });
+    for i in 0..N {
+        let a = i as f32 / N as f32 * std::f32::consts::TAU;
+        let (s, c) = a.sin_cos();
+        let t = (0.5 + 0.35 * (c + s)).clamp(0.0, 1.0);
+        m.vertices.push(Vertex {
+            pos: center + egui::vec2(c, s) * radius,
+            uv: WHITE_UV,
+            color: c1.lerp_to_gamma(c2, t),
+        });
+    }
+    for i in 0..N {
+        m.indices.extend_from_slice(&[0, 1 + i, 1 + (i + 1) % N]);
+    }
     painter.add(egui::Shape::mesh(m));
 }

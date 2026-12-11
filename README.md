@@ -39,7 +39,7 @@ installer/         Inno Setup script (Lumina-Setup.exe)
 
 ## Features
 
-- Bottom glass control bar: play/pause, stop, previous/next, seek bar with hover timestamp,
+- Bottom glass control bar: back 5 s, play/pause, forward 15 s, stop (prev/next track appear when the playlist has several items), seek bar with hover timestamp,
   current/total time, volume (to 130 %) + mute, speed 0.5x-2x, fullscreen, playlist, open.
 - Controls and cursor auto-hide after 2.5 s of inactivity while video plays.
 - Drag and drop files or folders (Shift = append to the playlist), with a drop overlay.
@@ -51,7 +51,7 @@ installer/         Inno Setup script (Lumina-Setup.exe)
 | Key | Action |
 |---|---|
 | Space | Play / pause |
-| Left / Right | Seek -/+ 5 s (Shift 30 s, Ctrl 60 s) |
+| Left / Right | Back 5 s / forward 15 s (Shift 30 s, Ctrl 60 s) |
 | Up / Down | Volume +/- 5 |
 | F / F11 / double-click | Fullscreen (Esc exits) |
 | M | Mute |
